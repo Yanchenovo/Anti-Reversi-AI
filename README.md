@@ -1,6 +1,6 @@
-# CS303 人工智能课程 Project 1：Anti-Reversi AI（反转黑白棋博弈 AI）
+# SUSTech CS303 人工智能课程 Project 1：Anti-Reversi AI（反转黑白棋博弈 AI）
 
-本项目为 **CS303 人工智能（Artificial Intelligence）课程 Project 1 — Reversed Reversi（反转黑白棋 / Anti-Reversi）** 的完整实现与基准评测仓库。
+本项目为 **南方科技大学 CS303 人工智能（Artificial Intelligence）课程 Project 1 — Reversed Reversi（反转黑白棋 / Anti-Reversi）** 的完整实现与基准评测仓库。
 
 程序围绕 8×8 反转黑白棋“**终局子数越少越优**”的反直觉博弈特性，构建了一个基于 **Numba JIT 加速**、**Zobrist 置换表**、**PVS 迭代加深搜索**、**阶段自适应多维评估函数**、**清洗后开局库** 以及 **精确终局求解器** 的高性能对弈引擎。
 
