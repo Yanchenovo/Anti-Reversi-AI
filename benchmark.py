@@ -12,50 +12,56 @@ import numpy as np
 
 import ai
 import ai_baseline
+from ai import COLOR_BLACK, COLOR_WHITE
 
 
-# 10 classic opening configurations (each played twice: Black & White swapped)
+# Zero-based (color, row, column). Names show the moves in board notation.
 OPENINGS = [
     ("Natural Opening", []),
-    ("Parallel Opening (d3)", [(1, 2, 4), (-1, 2, 3)]),
-    ("Diagonal Opening (f5)", [(1, 2, 4), (-1, 4, 5)]),
-    ("Orthogonal Opening (c5)", [(1, 2, 4), (-1, 4, 2)]),
-    ("Trap Opening (f3)", [(1, 2, 4), (-1, 3, 5), (1, 4, 2), (-1, 2, 5)]),
-    ("Tiger Opening", [(1, 3, 2), (-1, 2, 2)]),
-    ("Rose Opening", [(1, 2, 3), (-1, 2, 2), (1, 4, 2)]),
-    ("Cow Opening", [(1, 4, 5), (-1, 5, 5)]),
-    ("Center Starve Opening", [(1, 3, 2), (-1, 2, 3), (1, 4, 5)]),
-    ("Perimeter Challenge", [(1, 2, 4), (-1, 3, 5), (1, 4, 2)]),
+    ("d3 e3", [(-1, 2, 3), (1, 2, 4)]),
+    ("d3 c3", [(-1, 2, 3), (1, 2, 2)]),
+    ("d3 c5", [(-1, 2, 3), (1, 4, 2)]),
+    ("d3 e3 f4 g3", [(-1, 2, 3), (1, 2, 4), (-1, 3, 5), (1, 2, 6)]),
+    ("d3 e3 f3", [(-1, 2, 3), (1, 2, 4), (-1, 2, 5)]),
+    ("d3 c3 c4", [(-1, 2, 3), (1, 2, 2), (-1, 3, 2)]),
+    ("d3 c5 b6 c3", [(-1, 2, 3), (1, 4, 2), (-1, 5, 1), (1, 2, 2)]),
+    ("d3 c5 e6", [(-1, 2, 3), (1, 4, 2), (-1, 5, 4)]),
+    ("d3 c3 b3", [(-1, 2, 3), (1, 2, 2), (-1, 2, 1)]),
 ]
 
 
 def make_initial_board():
     board = np.zeros((8, 8), dtype=np.int64)
-    board[3, 3] = -1
-    board[3, 4] = 1
-    board[4, 3] = 1
-    board[4, 4] = -1
+    board[3, 3] = board[4, 4] = COLOR_WHITE
+    board[3, 4] = board[4, 3] = COLOR_BLACK
     return board
+
+
+def apply_opening(opening_prefix):
+    board = make_initial_board()
+    col = COLOR_BLACK
+    moves_played = 0
+    for step, (color, row, column) in enumerate(opening_prefix or (), 1):
+        if color != col:
+            raise ValueError(f"Opening step {step}: expected color {col}, got {color}")
+        rows, cols, count = ai.nb_find_moves(board, np.int64(col), np.int32(8), ai.DIRS)
+        if (row, column) not in zip(rows[:count], cols[:count]):
+            raise ValueError(f"Opening step {step}: illegal move {(row, column)} for {col}")
+        board, _ = ai.nb_do_move_hash(
+            board, np.int32(row), np.int32(column), np.int64(col),
+            np.int32(8), ai.DIRS, 0, ai.ZOBRIST
+        )
+        col = -col
+        moves_played += 1
+    return board, col, moves_played
 
 
 def play_match(first_cls, second_cls, opening_prefix=None, time_limit=1.0):
     """Play a single full game. Returns (first_discs, second_discs, moves_played)."""
-    board = make_initial_board()
-    first_bot = first_cls(8, 1, time_limit)
-    second_bot = second_cls(8, -1, time_limit)
-
-    col = 1
+    board, col, moves_played = apply_opening(opening_prefix)
+    first_bot = first_cls(8, COLOR_BLACK, time_limit)
+    second_bot = second_cls(8, COLOR_WHITE, time_limit)
     passed = False
-    moves_played = 0
-
-    if opening_prefix:
-        for p_col, pr, pc in opening_prefix:
-            board, _ = ai.nb_do_move_hash(
-                board, np.int32(pr), np.int32(pc), np.int64(p_col),
-                np.int32(8), ai.DIRS, 0, ai.ZOBRIST
-            )
-            col = -p_col
-            moves_played += 1
 
     while True:
         mr, mc, cnt = ai.nb_find_moves(board, np.int64(col), np.int32(8), ai.DIRS)
@@ -67,7 +73,7 @@ def play_match(first_cls, second_cls, opening_prefix=None, time_limit=1.0):
             continue
 
         passed = False
-        bot = first_bot if col == 1 else second_bot
+        bot = first_bot if col == COLOR_BLACK else second_bot
         bot.go(board.copy())
 
         if bot.candidate_list:
@@ -82,8 +88,8 @@ def play_match(first_cls, second_cls, opening_prefix=None, time_limit=1.0):
         moves_played += 1
         col = -col
 
-    first_discs = int(np.sum(board == 1))
-    second_discs = int(np.sum(board == -1))
+    first_discs = int(np.sum(board == COLOR_BLACK))
+    second_discs = int(np.sum(board == COLOR_WHITE))
     return first_discs, second_discs, moves_played
 
 
@@ -105,7 +111,7 @@ def run_tournament(time_limit=1.0, num_openings=None):
     t_start = time.time()
 
     for name, prefix in selected:
-        # Game A: ai moves first (+1), ai_baseline moves second (-1)
+        # Game A: ai plays Black (-1), ai_baseline plays White (+1)
         round_num += 1
         t0 = time.time()
         d1, d2, nm = play_match(ai.AI, ai_baseline.AI, prefix, time_limit)
@@ -122,7 +128,7 @@ def run_tournament(time_limit=1.0, num_openings=None):
             winner = "Draw"
         print(f"R{round_num:02d} [{name:22s}] ai={d1:2d} vs base={d2:2d} ({nm}m, {time.time()-t0:.1f}s) -> {winner}", flush=True)
 
-        # Game B: ai_baseline moves first (+1), ai moves second (-1)
+        # Game B: ai_baseline plays Black (-1), ai plays White (+1)
         round_num += 1
         t0 = time.time()
         d1, d2, nm = play_match(ai_baseline.AI, ai.AI, prefix, time_limit)

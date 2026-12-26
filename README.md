@@ -122,16 +122,11 @@
 
 ---
 
-## 五、对战评测结果（20 轮，10 种开局双向执色）
+## 五、对战评测
 
-使用 `benchmark.py` 在 10 种经典开局配置下（自然开局、平行开局、对角开局、正交开局、陷阱开局、虎式、玫瑰式、牛式、中心饥饿、边缘挑战），每种开局交换先后手各对弈 1 局，共 20 轮：
+`benchmark.py` 从标准初盘开始，黑方（-1）先行。10 组开局包括自然开局和 9 组预设走法，每组由两个版本交换黑白各下一局，共 20 局。开局名按落子顺序记录棋盘坐标，例如 `d3 e3` 表示黑方落在第 3 行第 4 列，白方落在第 3 行第 5 列。代码中对应的行列下标从 0 开始。
 
-| 单步时限 | `ai` 战绩 (胜/平/负) | 不败率 (胜+平) | 积分 (胜=1, 平=0.5) | 总子数 (越少越优) | 净子优势 |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| `0.5s` | 10 / 1 / 9 | 55.0% | 10.5 vs 9.5 | 608 vs 672 | **少 64 子** |
-| `1.0s` | 10 / 4 / 6 | **70.0%** | **12.0 vs 8.0** | 617 vs 663 | **少 46 子** |
-
-在 `1.0s` 仿真测试中，`ai.py` 在 **Natural Opening**、**Parallel Opening (d3)** 和 **Perimeter Challenge** 三种开局中均取得 **2-0 双向横扫**。
+脚本在每一步检查行棋方和合法落点，发现错误时会报告步数并终止。旧版评测使用了相反的初盘颜色和先手，且 10 组开局中有 7 组含非法落子。旧版战绩已撤下，修正后的战绩需重新测量。
 
 ---
 
@@ -165,10 +160,8 @@ from ai import AI, COLOR_BLACK, COLOR_WHITE
 
 # 初始化 8x8 棋盘
 board = np.zeros((8, 8), dtype=np.int64)
-board[3, 3] = COLOR_BLACK
-board[4, 4] = COLOR_BLACK
-board[3, 4] = COLOR_WHITE
-board[4, 3] = COLOR_WHITE
+board[3, 3] = board[4, 4] = COLOR_WHITE
+board[3, 4] = board[4, 3] = COLOR_BLACK
 
 # 实例化 AI（棋盘大小, 执子颜色, 单步超时时间/秒）
 agent = AI(chessboard_size=8, color=COLOR_BLACK, time_out=5.0)
@@ -182,6 +175,9 @@ print("Best move:", best_move)
 ### 3. 运行基准评测
 
 ```bash
+# 验证开局、首步查表和非法输入处理
+python -m unittest -v test_openings
+
 # 完整 20 轮评测（默认单步 1.0s）
 python benchmark.py
 
